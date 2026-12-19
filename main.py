@@ -11,26 +11,27 @@ JS_PROGRAM = """// JSON cleanup: first record per id wins, sorted by numeric id.
 // Node.js 22, standard library only.
 const fs = require('node:fs');
 
-const input = fs.readFileSync(0, 'utf8').trim();
-const records = input ? JSON.parse(input) : [];
+// Read stdin in one go; the input is always one valid JSON
+// array of records (an empty array is allowed).
+const records = JSON.parse(fs.readFileSync(0, 'utf8'));
 
-// One pass: the first record for each id survives; later
-// duplicates are dropped. Records are kept untouched, so
-// every field is preserved exactly.
-const seenIds = new Set();
-const survivors = [];
+// Index by id in a single pass. The first record stored for an
+// id wins, so later duplicates are skipped; survivors are kept
+// untouched, preserving every field.
+const firstById = new Map();
 for (const record of records) {
-  if (!seenIds.has(record.id)) {
-    seenIds.add(record.id);
-    survivors.push(record);
+  if (!firstById.has(record.id)) {
+    firstById.set(record.id, record);
   }
 }
 
-// Numeric ascending order (negatives and large safe integers
-// included); explicit comparison avoids subtraction overflow.
-// Complexity: O(n) dedupe + O(k log k) sort.
+// Sort survivors by ascending numeric id. Comparing with < and >
+// (not subtraction) keeps negatives and large safe integers
+// exact. O(n) indexing plus O(k log k) sorting.
+const survivors = [...firstById.values()];
 survivors.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
+// Write exactly the resulting JSON array.
 process.stdout.write(JSON.stringify(survivors));
 """
 
